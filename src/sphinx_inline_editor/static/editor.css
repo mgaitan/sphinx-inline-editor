@@ -1,0 +1,66 @@
+.sphinx-inline-bar {
+  margin-block: .4rem .8rem;
+}
+
+.sphinx-inline-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: .5rem;
+}
+
+.sphinx-inline-link,
+.sphinx-inline-bar button {
+  color: var(--pst-color-link, currentColor);
+  padding: .15rem .25rem;
+  border: 0;
+  border-radius: .2rem;
+  background: transparent;
+  font: inherit;
+  font-size: .8rem;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  cursor: pointer;
+}
+
+.sphinx-inline-form h2 {
+  margin-top: 0;
+}
+
+.sphinx-inline-form label {
+  display: block;
+  margin-bottom: .65rem;
+}
+
+.sphinx-inline-form :is(input, textarea) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-block-start: .25rem;
+  padding: .45rem;
+  border: 1px solid var(--pst-color-border, #888);
+  border-radius: .25rem;
+  background: var(--pst-color-surface, transparent);
+  color: inherit;
+}
+
+.sphinx-inline-form textarea {
+  min-height: min(45vh, 26rem);
+  font-family: var(--pst-font-family-monospace, monospace);
+  resize: vertical;
+}
+
+.sphinx-inline-actions {
+  display: flex;
+  justify-content: end;
+  gap: .5rem;
+}
+
+.sphinx-inline-form [role=status] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sphinx-inline-form [role=status]:empty {
+  display: none;
+}
