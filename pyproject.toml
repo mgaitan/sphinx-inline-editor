@@ -27,6 +27,7 @@ classifiers = [
 dependencies = [
     "docutils>=0.20,<1",
     "markdown-it-py>=3,<5",
+    "mcp>=1.28,<2",
     "myst-parser>=4,<6",
     "sphinx>=7.2,<10",
     "starlette>=0.48,<2",
@@ -104,7 +105,7 @@ ignore = ["D203", "D213"]
 "tests/**/*.py" = ["ANN", "D", "PLR2004", "S101"]
 "docs/conf.py" = ["A", "D100"]
 # EditError carries the browser-facing message for each editing failure.
-"src/sphinx_inline_editor/{app,sources}.py" = ["TRY003"]
+"src/sphinx_inline_editor/{app,sources,git,review}.py" = ["TRY003"]
 
 [tool.pytest.ini_options]
 addopts = [

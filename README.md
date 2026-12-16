@@ -25,6 +25,10 @@ another project beside it. The preview is available on the same computer.
 - The MyST toolbar adds headings, lists, tables, code, links, admonitions,
   images, and YouTube embeds directly in the draft. Images can come from
   a file, the clipboard, or a URL or path.
+- Select a passage to add a comment and view its discussion in a side panel.
+  Use `--mcp` to let a local agent read threads and propose MyST edits.
+- Use `--git` to collect edits in a separate worktree and open a draft
+  GitHub pull request with `gh`.
 - **Save** checks whether the file changed since the form opened and writes
   the source before recompiling. If Sphinx reports a problem, the form shows
   it and the saved text stays on disk.

@@ -30,3 +30,34 @@ inserts the source and lets you edit the link text or video title. Select
 
 The editor writes to the checkout. Review the resulting changes with
 `git diff`.
+
+## Review a passage with an agent
+
+Select text inside a paragraph, list item, or table cell. Choose **Add
+comment** beside the selection and write your comment in the side panel.
+Use the marker beside a highlighted passage to open its thread. The
+**Comments** button lists all threads, including resolved ones.
+
+Start the editor with `--mcp` to let a local agent join the review. Configure
+the agent to use the editor URL followed by `/__editor/mcp` with Streamable
+HTTP. Use **Copy request for agent** in a thread to give the agent its comment
+ID. The agent can read the current fragment, reply, or propose an edit. Review
+the proposal's diff in the thread, then apply it or leave another reply.
+
+## Share a Git batch
+
+Start the editor from your Git checkout with:
+
+```bash
+sphinx-inline-editor docs --git --mcp
+```
+
+The editor opens a separate worktree using `origin/main`. Use `--base` to
+choose a different branch and `--check` to run a project command before
+sharing. Restarting resumes the same batch. `--state-dir` selects where the
+editor stores its worktree and comments.
+
+Log in with `gh auth login` and configure Git push access for your checkout.
+Open **Share local changes**, review the file list, and enter a title. The
+editor builds the preview, runs the configured check, and opens a draft
+pull request. **Start another batch** starts from the current remote branch.

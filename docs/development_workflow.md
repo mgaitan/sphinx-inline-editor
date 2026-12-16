@@ -161,3 +161,24 @@ and write handlers to enforce the preview origin and parse editor requests.
 Wrap your source write with `uploaded_images` from
 `sphinx_inline_editor.images` so the files are written beside the document and
 rolled back if saving its Markdown fails.
+
+Use `GitWorkspace` from `sphinx_inline_editor.git` for batches and draft
+pull requests. A host can override `check_before_share` and supply
+`extra_files` for generated files that belong in its pull requests.
+`ReviewBoard` from `sphinx_inline_editor.review` connects comments to the
+host's source edits. Mount the browser review UI with `mountReview` from
+`review.js` and the Git controls with `mountGit` from `git.js`.
+
+## Connect Sphinx Lens to the editorial worktree
+
+Install Sphinx Lens in your project when you want agents to look up
+documentation alongside comments. Build the Lens index from the editorial
+worktree printed by the editor, so saved drafts are included. Run Sphinx Lens
+from that worktree or configure its MCP separately against the generated
+index.
+
+An embedding application can serve both sets of tools over one connection.
+`sphinx_inline_editor.review_mcp.create_mcp` returns a FastMCP server. Register
+your Lens tools on that server before calling `streamable_http_app()`.
+Point the Lens tools at `workspace.source` and refresh their index after
+a source save or before a query.
