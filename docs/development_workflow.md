@@ -169,6 +169,29 @@ pull requests. A host can override `check_before_share` and supply
 host's source edits. Mount the browser review UI with `mountReview` from
 `review.js` and the Git controls with `mountGit` from `git.js`.
 
+### Dispatch review activity over ACP
+
+An embedding application can use `sphinx_inline_editor.dispatch.AgentDispatch`
+with its `ReviewBoard`, shared request lock, agent argument list, worktree path,
+and loopback MCP URL. Enter `dispatch.lifespan()` inside the MCP lifespan.
+Expose `dispatch.events` as a same-origin GET route and pass its URL as the
+`events` option to `mountReview`. Use `ReviewBoard.write_request` for browser
+comments and replies. MCP replies use `ReviewBoard.reply` with its default
+arguments so they update the browser without scheduling another turn. A host
+that reuses one worktree across batches should guard switching and sharing
+with `dispatch.active` under the request lock.
+
+The dispatch worker wakes after a saved comment and runs one prompt at a time.
+The pending turn lives in the review file. Multiple replies to the same thread
+can be handled together, and a reply saved during a turn schedules another
+turn. The worker opens one ACP session per active batch and starts a fresh
+session after a connection failure. It passes the current worktree and local
+MCP server when opening a session. Agents that advertise MCP HTTP support
+get the Streamable HTTP URL. Other agents get a packaged stdio bridge that
+forwards tool calls to the same endpoint. The editor cancels permission
+requests that require an interactive decision. See the
+[ACP session setup specification](https://agentclientprotocol.com/protocol/v1/session-setup#mcp-servers).
+
 ## Connect Sphinx Lens to the editorial worktree
 
 Install Sphinx Lens in your project when you want agents to look up
@@ -181,4 +204,5 @@ An embedding application can serve both sets of tools over one connection.
 `sphinx_inline_editor.review_mcp.create_mcp` returns a FastMCP server. Register
 your Lens tools on that server before calling `streamable_http_app()`.
 Point the Lens tools at `workspace.source` and refresh their index after
-a source save or before a query.
+a source save or before a query. Pass that server's URL to `AgentDispatch`
+to give the ACP session both sets of tools.

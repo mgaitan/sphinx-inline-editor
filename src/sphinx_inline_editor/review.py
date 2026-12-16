@@ -49,6 +49,7 @@ class ReviewBoard:
         self.section_range = section_range
         self.replace = replace
         self.metadata = metadata
+        self.on_change: Callable[[], None] | None = None
 
     def _load(self) -> Record:
         path = self.state_file()
@@ -56,6 +57,26 @@ class ReviewBoard:
 
     def _store(self, comments: Record) -> None:
         write_source(self.state_file(), json.dumps(comments, ensure_ascii=False, indent=2))
+        if self.on_change:
+            self.on_change()
+
+    def pending_agent_turn(self) -> tuple[Path, str, str] | None:
+        """Return the current batch, thread and token for the next pending turn."""
+        path = self.state_file()
+        for comment in self._load().values():
+            if comment["status"] == "open" and (token := comment.get("agent_turn")):
+                return path, comment["id"], token
+        return None
+
+    def finish_agent_turn(self, path: Path, comment_id: str, token: str) -> None:
+        """Acknowledge a turn without clearing a newer reply on the same thread."""
+        if path != self.state_file():
+            return
+        comments = self._load()
+        comment = comments.get(comment_id)
+        if comment and comment.get("agent_turn") == token:
+            del comment["agent_turn"]
+            self._store(comments)
 
     def _comment(self, comments: Record, comment_id: str) -> Record:
         if comment_id not in comments:
@@ -125,6 +146,7 @@ class ReviewBoard:
         proposal = comment.get("proposal")
         return {
             **{key: comment[key] for key in ("id", "doc", "anchor", "message", "replies", "status")},
+            **({"agent_pending": True} if self.on_change and comment.get("agent_turn") else {}),
             "proposal": {
                 **{key: proposal[key] for key in ("id", "summary", "diff", "status")},
                 "stale": proposal["revision"] != current_revision and proposal["status"] == "pending",
@@ -163,6 +185,8 @@ class ReviewBoard:
             "replies": [],
         }
         comments = self._load()
+        if self.on_change:
+            comment["agent_turn"] = uuid4().hex
         comments[comment_id] = comment
         self._store(comments)
         return self._summary(comment, comment["anchor"]["revision"])
@@ -217,7 +241,7 @@ class ReviewBoard:
         self._store(comments)
         return self._summary(comment, base)
 
-    def reply(self, comment_id: str, message: str, author: str) -> Record:
+    def reply(self, comment_id: str, message: str, author: str, *, notify_agent: bool = False) -> Record:
         """Append a reply to an open thread."""
         self.ensure_editable()
         comments = self._load()
@@ -230,6 +254,8 @@ class ReviewBoard:
                 "message": required_text(message, 6000, "The reply"),
             }
         )
+        if notify_agent and self.on_change:
+            comment["agent_turn"] = uuid4().hex
         self._store(comments)
         return {"comment_id": comment_id, "reply": comment["replies"][-1]}
 
@@ -266,7 +292,7 @@ class ReviewBoard:
         if action == "review_create":
             return self.create(form)
         if action == "review_reply":
-            return self.reply(form.get("comment_id", ""), form.get("message", ""), author)
+            return self.reply(form.get("comment_id", ""), form.get("message", ""), author, notify_agent=True)
         result = self.decide(action, form)
         if action == "review_apply":
             result["preview_error"] = refresh()
@@ -286,6 +312,7 @@ class ReviewBoard:
                 comment["proposal"]["status"] = "discarded"
         elif action == "review_resolve":
             comment["status"] = "resolved"
+            comment.pop("agent_turn", None)
             if comment.get("proposal") and comment["proposal"]["status"] == "pending":
                 comment["proposal"]["status"] = "discarded"
         elif action in {"review_apply", "review_discard", "review_adjust"}:
@@ -323,6 +350,7 @@ class ReviewBoard:
         try:
             proposal["status"] = "applied"
             comment["status"] = "resolved"
+            comment.pop("agent_turn", None)
             self._store(comments)
         except OSError:
             write_source(path, text)

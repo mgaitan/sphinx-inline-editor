@@ -7,6 +7,12 @@ Run the editor with the source directory containing `conf.py`.
 | `SOURCE` | Sphinx source directory containing the MyST files and project configuration. |
 | `--port PORT` | Local HTTP port. The default is 8765. |
 | `--no-open` | Print the address without opening a browser. |
+| `--git` | Edit in a separate worktree and share changes in a draft GitHub pull request. |
+| `--base BRANCH` | Remote branch used for new batches. The default is `main`. |
+| `--check COMMAND` | Command to run inside the Git worktree before sharing. |
+| `--mcp` | Expose review tools over Streamable HTTP at `/__editor/mcp`. |
+| `--acp-command COMMAND` | Run a local ACP agent when a reader comments or replies. Enables `--mcp` automatically. |
+| `--state-dir PATH` | Directory for comments and Git batches. |
 
 ## Development environment
 

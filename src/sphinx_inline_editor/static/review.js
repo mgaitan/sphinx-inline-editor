@@ -59,7 +59,7 @@ function matchPassage(article, anchor, revision) {
   return {block, range};
 }
 
-export function mountReview(editor, {mcp = true} = {}) {
+export function mountReview(editor, {mcp = true, events} = {}) {
   const {config, sections, article, bar, button, request, openForm, formatMyST, saved} = editor;
   if (!config.doc) return;
   const t = (en, es) => config.language?.startsWith("es") ? es : en;
@@ -100,9 +100,11 @@ export function mountReview(editor, {mcp = true} = {}) {
   overlay.className = "sie-review sie-review-overlay";
   document.body.append(overlay, rail);
 
-  let state, active, opener, selection, snapshot, updateReattach;
+  let state, active, opener, selection, snapshot, updateReattach, shownThread;
   let markers = [];
   let busy = false;
+  let syncing = false;
+  let refreshQueued = false;
   const commentLabel = t("Add comment", "Comentar selección");
   const commentsLabel = t("Comments", "Comentarios");
   const jump = icon("comment", commentsLabel, bar, () => list(jump));
@@ -229,6 +231,7 @@ export function mountReview(editor, {mcp = true} = {}) {
     } finally {
       body.inert = false;
       busy = false;
+      if (refreshQueued) syncComments();
     }
   }
 
@@ -333,6 +336,7 @@ export function mountReview(editor, {mcp = true} = {}) {
     const comment = comments.find((item) => item.id === id);
     if (!comment) throw new Error(t("This comment is no longer in the batch.", "El comentario ya no está en el lote."));
     active = id;
+    shownThread = JSON.stringify([comment, editable, validated]);
     body.replaceChildren();
     icon("back", t("All comments", "Todos los comentarios"), body, () => list(jump));
     append("blockquote", comment.anchor.quote);
@@ -344,6 +348,9 @@ export function mountReview(editor, {mcp = true} = {}) {
     }
     if (comment.proposal) renderProposal(comment, editable, validated);
     if (!editable || comment.status !== "open") return;
+    if (comment.agent_pending) {
+      append("p", t("Waiting for the agent…", "Esperando al agente…")).setAttribute("role", "status");
+    }
     textField(t("Reply…", "Responder…"), t("Reply", "Responder"), async (value) => {
       await post("review_reply", {comment_id: id, message: value});
       renderThread(id, await refresh());
@@ -429,21 +436,38 @@ export function mountReview(editor, {mcp = true} = {}) {
       compose(selection.anchor);
     }
   });
-  async function poll() {
-    if (document.hidden || busy || article.querySelector(".sphinx-inline-form")) return;
+  async function syncComments() {
+    if (busy || syncing) {
+      refreshQueued = true;
+      return;
+    }
+    if (document.hidden) return;
+    refreshQueued = false;
+    syncing = true;
     try {
-      const before = active && JSON.stringify(state?.comments.find(({id}) => id === active));
       const result = await refresh();
       const onThread = active && result.comments.find(({id}) => id === active);
-      if (!rail.hidden && onThread && before !== JSON.stringify(onThread) &&
-          !rail.contains(document.activeElement) && !body.querySelector("textarea:not(:read-only)")?.value) {
+      if (!busy && !rail.hidden && onThread &&
+          shownThread !== JSON.stringify([onThread, result.editable, result.validated]) &&
+          !body.contains(document.activeElement) && !body.querySelector("textarea:not(:read-only)")?.value) {
         renderThread(active, result);
       }
     } catch {
       // User-triggered requests report failures in the comment panel.
+    } finally {
+      syncing = false;
+      if (refreshQueued && !busy) syncComments();
     }
   }
-  poll();
-  window.addEventListener("focus", poll);
-  window.setInterval(poll, 8000);
+  syncComments();
+  window.addEventListener("focus", syncComments);
+  if (events) {
+    const stream = new EventSource(events);
+    stream.onmessage = syncComments;
+    body.addEventListener("focusout", (event) => {
+      if (!body.contains(event.relatedTarget)) setTimeout(syncComments, 0);
+    });
+  } else {
+    window.setInterval(syncComments, 8000);
+  }
 }

@@ -8,7 +8,8 @@ import socket
 import subprocess
 import sys
 import webbrowser
-from collections.abc import Mapping
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import AsyncExitStack, asynccontextmanager
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,11 +25,12 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from . import STATIC_DIRECTORY
+from .dispatch import REVIEW_EVENTS_PATH, AgentDispatch
 from .git import GitWorkspace
 from .http import editor_route
 from .images import uploaded_images
 from .review import Record, ReviewBoard
-from .review_mcp import create_mcp
+from .review_mcp import MCP_PATH, create_mcp
 from .sources import (
     EditError,
     editable_range,
@@ -52,6 +54,7 @@ class Site:
         workspace: GitWorkspace | None = None,
         review_dir: Path | None = None,
         mcp: bool = False,
+        acp_command: list[str] | None = None,
     ) -> None:
         """Set the paths for both the sources and the generated preview."""
         self.source = source.resolve()
@@ -60,9 +63,20 @@ class Site:
         self.lock = Lock()
         self.config = directory / "manifest.json"
         self.workspace = workspace
-        self.mcp = mcp
+        self.mcp = mcp or bool(acp_command)
         self.reviews = ReviewBoard(self.review_file, self.source_page, ensure_editable=self.ensure_editable)
         self.review_dir = review_dir or directory
+        self.dispatch = (
+            AgentDispatch(
+                self.reviews,
+                self.lock,
+                acp_command,
+                workspace.worktree if workspace else self.source,
+                origin + MCP_PATH,
+            )
+            if acp_command
+            else None
+        )
 
     def review_file(self) -> Path:
         """Keep review records in editor state, outside the source tree."""
@@ -111,7 +125,11 @@ class Site:
         """Read the requested body or section with its revision."""
         kind = query.get("kind")
         if kind == "editor":
-            return {"git": self.workspace is not None, "mcp": self.mcp}
+            return {
+                "git": self.workspace is not None,
+                "mcp": self.mcp,
+                **({"events": REVIEW_EVENTS_PATH} if self.dispatch else {}),
+            }
         if kind == "changes" and self.workspace:
             return self.workspace.changes()
         if kind in {"review", "review_proposal"}:
@@ -146,6 +164,9 @@ class Site:
         return self._write_source(form, images or {})
 
     def _git_write(self, workspace: GitWorkspace, action: str, form: Mapping[str, str]) -> Record:
+        if self.dispatch and self.dispatch.active:
+            msg = "The agent is reviewing a comment. Wait for its turn to finish before switching or sharing the batch."
+            raise EditError(msg, 409)
         if action == "start":
             workspace.start_batch()
             return {"page": "/", "preview_error": self.build()}
@@ -192,16 +213,27 @@ def create_app(site: Site) -> Starlette:
         return RedirectResponse(site.manifest()["home"])
 
     mcp = create_mcp(site.reviews, site.lock).streamable_http_app() if site.mcp else None
+
+    @asynccontextmanager
+    async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
+        async with AsyncExitStack() as stack:
+            if mcp:
+                await stack.enter_async_context(mcp.router.lifespan_context(app))
+            if site.dispatch:
+                await stack.enter_async_context(site.dispatch.lifespan())
+            yield
+
     return Starlette(
         routes=[
             Route("/", home),
             editor_route(site.origin, site.read, site.write, site.lock),
             *(mcp.routes if mcp else ()),
+            *([Route(REVIEW_EVENTS_PATH, site.dispatch.events)] if site.dispatch else ()),
             Mount("/__editor", StaticFiles(directory=STATIC_DIRECTORY)),
             Mount("/", StaticFiles(directory=site.directory / "html", html=True)),
         ],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])],
-        lifespan=mcp.router.lifespan_context if mcp else None,
+        lifespan=lifespan,
     )
 
 
@@ -218,7 +250,7 @@ def _open_workspace(source: Path, state: Path, base: str, check: str) -> GitWork
     return GitWorkspace(Path(result.stdout.strip()), state, source, base=base, check=tuple(shlex.split(check)))
 
 
-def main(argv: list[str] | None = None) -> int:
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Run the editor for a local documentation directory."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Sphinx source directory containing conf.py")
@@ -228,10 +260,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default="main", help="Remote branch used for Git batches (default: main)")
     parser.add_argument("--check", default="", help="Command to run in the Git worktree before sharing")
     parser.add_argument("--mcp", action="store_true", help="Enable the local comments and proposals MCP")
+    parser.add_argument("--acp-command", help="Run a local ACP agent on new comments and enable MCP")
     parser.add_argument("--state-dir", type=Path, help="Directory for saved comments and Git batches")
     args = parser.parse_args(argv)
     if not (args.source / "conf.py").is_file():
         parser.error("The source directory must contain conf.py.")
+    if args.acp_command is not None:
+        try:
+            args.acp_command = shlex.split(args.acp_command)
+        except ValueError as error:
+            parser.error(f"Invalid --acp-command: {error}")
+        if not args.acp_command or not args.acp_command[0]:
+            parser.error("--acp-command requires an agent executable.")
+    return args
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the editor for a local documentation directory."""
+    args = _parse_args(argv)
     try:
         with (
             socket.create_server(("127.0.0.1", args.port)) as listener,
@@ -245,7 +291,13 @@ def main(argv: list[str] | None = None) -> int:
             workspace = _open_workspace(args.source, state, args.base, args.check) if args.git else None
             source = workspace.source if workspace else args.source
             site = Site(
-                source, state if workspace else Path(temp), origin, workspace=workspace, review_dir=state, mcp=args.mcp
+                source,
+                state if workspace else Path(temp),
+                origin,
+                workspace=workspace,
+                review_dir=state,
+                mcp=args.mcp,
+                acp_command=args.acp_command,
             )
             if workspace:
                 print(f"Editorial worktree · {workspace.worktree}", flush=True)
@@ -256,7 +308,14 @@ def main(argv: list[str] | None = None) -> int:
             if not site.config.is_file():
                 return 1
             print(f"Sphinx Inline Editor · {origin}", flush=True)
-            server = uvicorn.Server(uvicorn.Config(create_app(site), log_level="warning", proxy_headers=False))
+            server = uvicorn.Server(
+                uvicorn.Config(
+                    create_app(site),
+                    log_level="warning",
+                    proxy_headers=False,
+                    timeout_graceful_shutdown=5 if site.dispatch else None,
+                )
+            )
             if not args.no_open:
                 Thread(target=webbrowser.open, args=(origin,), daemon=True).start()
             server.run(sockets=[listener])
