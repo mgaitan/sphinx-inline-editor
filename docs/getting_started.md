@@ -37,6 +37,8 @@ Select text inside a paragraph, list item, or table cell. Choose **Add
 comment** beside the selection and write your comment in the side panel.
 Use the marker beside a highlighted passage to open its thread. The
 **Comments** button lists all threads, including resolved ones.
+To move a thread, choose **Reattach** in its panel, select a new passage,
+and choose **Move comment** there.
 
 Start the editor with `--mcp` to let a local agent join the review. Configure
 the agent to use the editor URL followed by `/__editor/mcp` with Streamable

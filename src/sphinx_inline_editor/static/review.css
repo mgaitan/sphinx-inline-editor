@@ -30,6 +30,11 @@
   outline-color: var(--review-accent);
 }
 
+.sie-review button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
 .sie-review .sie-review-icon,
 .sphinx-inline-bar .sie-review-jump {
   display: inline-grid;

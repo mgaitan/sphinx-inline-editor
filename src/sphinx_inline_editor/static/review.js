@@ -88,6 +88,7 @@ export function mountReview(editor, {mcp = true} = {}) {
   const close = icon("close", t("Close", "Cerrar"), header, () => {
     rail.hidden = true;
     active = undefined;
+    updateReattach = undefined;
     (opener?.isConnected && !opener.hidden ? opener : jump).focus({preventScroll: true});
   });
   const body = document.createElement("div");
@@ -98,7 +99,7 @@ export function mountReview(editor, {mcp = true} = {}) {
   overlay.className = "sie-review sie-review-overlay";
   document.body.append(overlay, rail);
 
-  let state, active, opener, moving, selection, snapshot;
+  let state, active, opener, selection, snapshot, updateReattach;
   let markers = [];
   let busy = false;
   const commentLabel = t("Add comment", "Comentar selección");
@@ -153,9 +154,8 @@ export function mountReview(editor, {mcp = true} = {}) {
 
   function position() {
     const rect = state?.editable && selection?.range.getBoundingClientRect();
-    create.title = moving ? t("Reattach here", "Reanclar acá") : commentLabel;
-    create.setAttribute("aria-label", create.title);
     place(create, rect, rect?.right + 8);
+    updateReattach?.(state?.editable ? selection?.anchor : undefined);
     const right = article.getBoundingClientRect().right + 8;
     for (const {node, passage} of markers) {
       place(node, passage.block.isConnected && (passage.range || passage.block).getBoundingClientRect(), right);
@@ -255,21 +255,13 @@ export function mountReview(editor, {mcp = true} = {}) {
 
   function compose(anchor) {
     openPanel(create);
+    updateReattach = undefined;
     selection = undefined;
     position();
     active = undefined;
     body.replaceChildren();
     status.textContent = "";
     append("blockquote", anchor.quote);
-    if (moving) {
-      const id = moving;
-      icon("reattach", t("Move comment here", "Mover comentario acá"), body, () => run(async () => {
-        await post("review_reanchor", {comment_id: id, ...anchor});
-        moving = undefined;
-        renderThread(id, await refresh());
-      }));
-      return;
-    }
     textField(t("Write a comment", "Escribí un comentario"), t("Comment", "Comentar"), async (message) => {
       const result = await post("review_create", {doc: config.doc, ...anchor, message});
       renderThread(result.id, await refresh());
@@ -279,6 +271,7 @@ export function mountReview(editor, {mcp = true} = {}) {
   function list(from) {
     openPanel(from);
     active = undefined;
+    updateReattach = undefined;
     run(async () => {
       const {comments} = await refresh();
       body.replaceChildren();
@@ -292,7 +285,36 @@ export function mountReview(editor, {mcp = true} = {}) {
 
   function thread(id, from) {
     openPanel(from);
+    updateReattach = undefined;
     run(async () => renderThread(id, await refresh()));
+  }
+
+  function reattach(id) {
+    active = undefined;
+    body.replaceChildren();
+    status.textContent = "";
+    append("p", t("Select the new passage, then confirm the move here.", "Seleccioná el nuevo pasaje y confirmá el cambio en este panel."));
+    const quote = append("blockquote", "");
+    const actions = append("div", "");
+    actions.className = "sie-review-actions";
+    button(t("Cancel", "Cancelar"), actions, () => thread(id));
+    const confirm = button(t("Move comment", "Mover comentario"), actions, () => {
+      const anchor = selection?.anchor;
+      if (!anchor) return;
+      run(async () => {
+        await post("review_reanchor", {comment_id: id, ...anchor});
+        updateReattach = undefined;
+        renderThread(id, await refresh());
+      });
+    });
+    confirm.addEventListener("pointerdown", (event) => event.preventDefault());
+    updateReattach = (anchor) => {
+      const text = anchor?.quote || "";
+      if (quote.textContent !== text) quote.textContent = text;
+      quote.hidden = !anchor;
+      confirm.disabled = !anchor;
+    };
+    updateReattach(state?.editable ? selection?.anchor : undefined);
   }
 
   function renderThread(id, {comments, editable, validated}) {
@@ -318,12 +340,7 @@ export function mountReview(editor, {mcp = true} = {}) {
     actions.className = "sie-review-actions";
     icon("refresh", t("Refresh", "Actualizar"), actions, () => thread(id));
     if (mcp) icon("copy", t("Copy request for agent", "Copiar pedido para el agente"), actions, () => copyRequest(comment));
-    icon("reattach", t("Reattach", "Volver a anclar"), actions, () => {
-      moving = id;
-      rail.hidden = true;
-      jump.focus();
-      position();
-    });
+    icon("reattach", t("Reattach", "Volver a anclar"), actions, () => reattach(id));
     icon("resolve", t("Resolve", "Resolver"), actions, () => run(async () => {
       await post("review_resolve", {comment_id: id});
       renderThread(id, await refresh());
