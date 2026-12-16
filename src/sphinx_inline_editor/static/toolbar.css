@@ -1,0 +1,146 @@
+.sphinx-inline-editor {
+  position: relative;
+  margin-block-end: .8rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .5rem;
+  background: var(--pst-color-background, #fff);
+  color: var(--pst-color-text-base, #24292f);
+}
+
+.sphinx-inline-editor:focus-within {
+  border-color: var(--pst-color-primary, #48729d);
+}
+
+.sphinx-inline-toolbar,
+.sphinx-inline-tool-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .1rem;
+}
+
+.sphinx-inline-toolbar {
+  gap: .35rem;
+  padding: .3rem .4rem;
+  border-bottom: 1px solid var(--pst-color-border, #d8dee4);
+  border-radius: .5rem .5rem 0 0;
+  background: var(--pst-color-surface, #f6f8fa);
+}
+
+.sphinx-inline-tool-group {
+  position: relative;
+  padding-inline-end: .35rem;
+}
+
+.sphinx-inline-tool-group:not(:last-child)::after {
+  position: absolute;
+  inset-inline-end: 0;
+  height: 1.05rem;
+  border-inline-end: 1px solid var(--pst-color-border, #d8dee4);
+  content: "";
+}
+
+.sphinx-inline-toolbar button,
+.sphinx-inline-tool-menu button {
+  appearance: none;
+  border: 0;
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sphinx-inline-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 1.95rem;
+  height: 1.95rem;
+  padding: 0;
+}
+
+.sphinx-inline-toolbar button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.sphinx-inline-toolbar button:is(:hover, [aria-expanded="true"]),
+.sphinx-inline-tool-menu button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.sphinx-inline-toolbar button:focus-visible,
+.sphinx-inline-tool-menu button:focus-visible,
+.sphinx-inline-tool-menu input:focus-visible {
+  outline: 2px solid var(--pst-color-primary, #48729d);
+  outline-offset: -2px;
+}
+
+.sphinx-inline-editor textarea {
+  display: block;
+  box-sizing: border-box;
+  min-height: min(44vh, 25rem);
+  width: 100%;
+  padding: .8rem 1rem;
+  margin: 0;
+  border: 0;
+  border-radius: 0 0 .5rem .5rem;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: .9rem/1.6 var(--pst-font-family-monospace, monospace);
+  resize: vertical;
+}
+
+.sphinx-inline-tool-menu {
+  position: absolute;
+  z-index: 3;
+  max-width: calc(100% - .5rem);
+  min-width: min(10rem, calc(100% - .5rem));
+  padding: .25rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .4rem;
+  background: var(--pst-color-background, #fff);
+  box-shadow: 0 .25rem .8rem #0003;
+  font-size: .85rem;
+}
+
+.sphinx-inline-tool-menu > button {
+  display: block;
+  width: 100%;
+  padding: .25rem .5rem;
+  text-align: start;
+}
+
+.sphinx-inline-tool-input {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+  width: min(19.5rem, 100%);
+}
+
+.sphinx-inline-tool-input input:not([hidden]) {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: .4rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .25rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.sphinx-inline-tool-input button {
+  padding: .3rem;
+}
+
+.sphinx-inline-tool-status {
+  margin: 0;
+  padding: .35rem .75rem;
+  color: var(--pst-color-danger, #a33);
+  font-size: .85rem;
+}
+
+.sphinx-inline-tool-status:empty { display: none; }

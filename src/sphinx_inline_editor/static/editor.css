@@ -32,7 +32,7 @@
   margin-bottom: .65rem;
 }
 
-.sphinx-inline-form :is(input, textarea) {
+.sphinx-inline-form input:not([hidden]) {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -44,16 +44,32 @@
   color: inherit;
 }
 
-.sphinx-inline-form textarea {
-  min-height: min(45vh, 26rem);
-  font-family: var(--pst-font-family-monospace, monospace);
-  resize: vertical;
-}
-
 .sphinx-inline-actions {
   display: flex;
   justify-content: end;
   gap: .5rem;
+}
+
+.sphinx-inline-actions button {
+  padding: .35rem .75rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .35rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.sphinx-inline-actions button[type="submit"] {
+  border-color: var(--pst-color-primary, #336ba5);
+  background: var(--pst-color-primary, #336ba5);
+  color: var(--pst-color-background, #fff);
+}
+
+.sphinx-inline-actions button:disabled {
+  opacity: .6;
+  cursor: wait;
 }
 
 .sphinx-inline-form [role=status] {

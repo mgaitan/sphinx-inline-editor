@@ -22,6 +22,9 @@ another project beside it. The preview is available on the same computer.
 - **Edit** beside a section heading opens that section and its subsections.
 - **New page** creates a Markdown page next to the current one and adds it to
   that page's Sphinx table of contents.
+- The MyST toolbar adds headings, lists, tables, code, links, admonitions,
+  images, and YouTube embeds directly in the draft. Images can come from
+  a file, the clipboard, or a URL or path.
 - **Save** checks whether the file changed since the form opened and writes
   the source before recompiling. If Sphinx reports a problem, the form shows
   it and the saved text stays on disk.

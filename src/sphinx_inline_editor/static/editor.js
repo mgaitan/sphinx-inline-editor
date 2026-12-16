@@ -1,7 +1,8 @@
 (() => {
   const config = document.currentScript.dataset;
   if (!config.doc) return;
-  const article = document.querySelector("main article, article.bd-article, [role=main], main, .document .body");
+  const article = document.querySelector("main article, article.bd-article") ??
+    document.querySelector("[role=main], main, .document .body");
   if (!article) return;
 
   const es = config.language.startsWith("es");
@@ -86,7 +87,9 @@
     active = panel;
     window.addEventListener("beforeunload", leave);
     cancel.onclick = panel.close;
-    form.addEventListener("input", () => { panel.dirty = true; });
+    form.addEventListener("input", (event) => {
+      if (event.target.name) panel.dirty = true;
+    });
     form.onsubmit = async (event) => {
       event.preventDefault();
       if (!panel.save || submit.disabled) return;
@@ -94,7 +97,8 @@
       submit.disabled = cancel.disabled = fields.inert = true;
       feedback.textContent = t("Saving and updating the preview…", "Guardando y actualizando la vista…");
       try {
-        await panel.save(values);
+        const images = await panel.images(values.content);
+        await panel.save({...values, images});
       } catch (error) {
         feedback.textContent = error.message;
       } finally {
@@ -127,14 +131,19 @@
   const pageLabel = t("Edit page", "Editar página");
   const sourceLabel = t("MyST source", "Contenido MyST");
 
+  const toolbar = import("./toolbar.js");
+
   function edit(doc, target, label, line) {
     return openForm(target, label, t("Save", "Guardar"), async (panel) => {
       const query = {doc};
       if (line !== undefined) Object.assign(query, {line, revision: config.revision});
       const source = await request(query);
-      panel.field("content", sourceLabel, "textarea").value = source.content;
-      panel.save = async ({content}) => {
-        const data = {action: "save", doc, revision: source.revision, content};
+      const textarea = panel.field("content", sourceLabel, "textarea");
+      textarea.value = source.content;
+      const {addToolbar} = await toolbar;
+      panel.images = addToolbar(textarea, {language: config.language, section: line !== undefined});
+      panel.save = async ({content, images}) => {
+        const data = {action: "save", doc, revision: source.revision, content, images};
         if (line !== undefined) data.line = line;
         const result = await request(data, "POST");
         source.revision = result.revision;
@@ -172,7 +181,10 @@
   button(bar, newLabel, () => openForm(article, newLabel, t("Create", "Crear"), async (panel) => {
     const source = await request({doc: config.doc});
     panel.field("title", t("Title", "Título"), "input");
-    panel.field("content", sourceLabel, "textarea");
+    const {addToolbar} = await toolbar;
+    panel.images = addToolbar(panel.field("content", sourceLabel, "textarea"), {
+      language: config.language, newPage: true,
+    });
     panel.save = async (values) => {
       const result = await request({action: "create", doc: config.doc, revision: source.revision, ...values}, "POST");
       if (!showSaved(panel, result)) {
