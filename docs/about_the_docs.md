@@ -1,0 +1,67 @@
+# About this documentation
+
+This project ships documentation as a first-class artifact, not as an afterthought.
+The docs are generated with [Sphinx](https://www.sphinx-doc.org/) + [MyST](https://myst-parser.readthedocs.io/) and follow [Diataxis](https://diataxis.fr/):
+
+- tutorial content for onboarding,
+- how-to guides for operation,
+- reference for factual lookups,
+- explanation for rationale and tradeoffs.
+
+## Why this structure
+
+The template is opinionated: new repositories should start with a usable knowledge base from day one.
+This includes:
+
+- runnable local setup instructions,
+- explicit QA/release workflows,
+- a central configuration reference with a glossary,
+- architectural and process rationale.
+
+The approach is aligned with the principles described in the template author notes:
+[Opinionated Python project scaffolding](https://mgaitan.github.io/en/posts/opinionated-python-project-scaffolding/).
+
+## Design decisions captured here
+
+### Docs-as-code in the same repository
+
+Documentation and implementation evolve together.
+Any behavioral change should update docs in the same PR.
+
+### Build should fail on docs regressions
+
+`make docs` runs Sphinx in warning-as-error mode so broken links or directives are caught early.
+
+### Examples should be executable
+
+We ship [richterm](https://github.com/mgaitan/richterm) for CLI captures and
+[sphinxcontrib-mermaid](https://github.com/mgaitan/sphinxcontrib-mermaid) for diagrams.
+
+### Publishing is automated
+
+`gh:.github/workflows/cd.yml` deploys docs to GitHub Pages:
+
+- release/manual runs publish canonical docs,
+- PRs with docs changes publish previews under
+  `https://mgaitan.github.io/sphinx-inline-editor/_preview/pr-<PR_NUMBER>/`.
+
+For manual dispatch using `gh` CLI, authentication usually relies on {term}`GH_TOKEN`.
+Workflow internals rely on {term}`GITHUB_TOKEN`.
+
+## Documentation for LLMs
+
+The HTML build generates `llms.txt` using
+[sphinx-llms-txt](https://sphinx-llms-txt.readthedocs.io/). The index links to the
+published MyST sources under `_sources/` and is deployed with the rest of the
+documentation. Inspect `docs/_build/html/llms.txt` after `make docs`.
+
+Links are relative to the index, so they work on both the canonical site and PR
+previews. The extension also concatenates sources into `llms-full.txt`. That
+file retains MyST includes and CLI capture directives, so it is not a
+self-contained export of the rendered documentation. Use `llms.txt` to find the
+relevant source pages.
+
+## Configuration and glossary
+
+Environment variables used by commands, docs examples, or workflows are documented in [Configuration](configuration.md).
+When an env var appears in a chapter, reference it with `{term}` (for example {term}`PYTHONPATH`).

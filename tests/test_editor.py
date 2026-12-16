@@ -50,17 +50,13 @@ def test_section_replacement_preserves_metadata_and_the_next_label():
 def test_new_entry_joins_an_existing_toctree_or_uses_its_glob():
     fence = chr(96) * 3
     plain = f"# Guide\n\n{fence}{{toctree}}\n:caption: Guides\n\nprevious\n{fence}\n"
-    assert add_toctree_entry(plain, "guide", "new") == plain.replace(
-        "previous\n", "previous\nnew\n"
-    )
+    assert add_toctree_entry(plain, "guide", "new") == plain.replace("previous\n", "previous\nnew\n")
     wildcard = "# Guide\n\n:::{toctree}\n:glob:\n\n*\n:::\n"
     assert add_toctree_entry(wildcard, "guide", "new") == wildcard
 
 
 @pytest.mark.parametrize("theme", ["alabaster", "sphinx_book_theme"])
-def test_real_sphinx_project_can_edit_and_create_without_config_changes(
-    tmp_path, theme
-):
+def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path, theme):
     source = tmp_path / "docs"
     source.mkdir()
     config = (
@@ -71,9 +67,7 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(
         f"html_theme = '{theme}'\n"
     )
     (source / "conf.py").write_text(config, encoding="utf-8")
-    (source / "manual.md").write_text(
-        "# Manual\n\n:::{toctree}\n\nguide\nlegacy\n:::\n", encoding="utf-8"
-    )
+    (source / "manual.md").write_text("# Manual\n\n:::{toctree}\n\nguide\nlegacy\n:::\n", encoding="utf-8")
     (source / "guide.md").write_text(GUIDE, encoding="utf-8")
     (source / "legacy.rst").write_text("Legacy\n======\n", encoding="utf-8")
     output = tmp_path / "editor"
@@ -91,9 +85,11 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(
         ) as client:
             api = "/__editor/api"
             home = await client.get("/")
-            assert home.status_code == 200 and str(home.url).endswith("/manual.html")
+            assert home.status_code == 200
+            assert str(home.url).endswith("/manual.html")
             html = await client.get("/guide.html")
-            assert 'data-doc="guide"' in html.text and 'data-language="es"' in html.text
+            assert 'data-doc="guide"' in html.text
+            assert 'data-language="es"' in html.text
             assert "/__editor/editor.js" in html.text
             legacy = await client.get(api, params={"doc": "legacy"})
             assert legacy.status_code == 404
@@ -103,23 +99,13 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(
                 "action": "save",
                 "doc": "guide",
                 "revision": source_info["revision"],
-                "content": source_info["content"].replace(
-                    "Original wording.", "Edited wording."
-                ),
+                "content": source_info["content"].replace("Original wording.", "Edited wording."),
             }
-            assert (
-                await client.post(
-                    api, json=save, headers={"Origin": "https://example.org"}
-                )
-            ).status_code == 403
-            saved = (
-                await client.post(api, json=save, headers={"Origin": ORIGIN})
-            ).json()
+            assert (await client.post(api, json=save, headers={"Origin": "https://example.org"})).status_code == 403
+            saved = (await client.post(api, json=save, headers={"Origin": ORIGIN})).json()
             assert saved["preview_error"] == "", saved
             assert "Edited wording." in (await client.get("/guide.html")).text
-            assert (
-                await client.post(api, json=save, headers={"Origin": ORIGIN})
-            ).status_code == 409
+            assert (await client.post(api, json=save, headers={"Origin": ORIGIN})).status_code == 409
             parent = (await client.get(api, params={"doc": "manual"})).json()
             created = (
                 await client.post(
@@ -134,16 +120,12 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(
                     },
                 )
             ).json()
-            assert (
-                created["page"] == "/new-chapter.html"
-                and created["preview_error"] == ""
-            ), created
+            assert created["page"] == "/new-chapter.html"
+            assert created["preview_error"] == ""
             assert "new-chapter.html" in (await client.get("/manual.html")).text
-            assert (
-                "This article lives in this Sphinx project."
-                in (await client.get(created["page"])).text
-            )
+            assert "This article lives in this Sphinx project." in (await client.get(created["page"])).text
             assert (source / "conf.py").read_text(encoding="utf-8") == config
-            assert list(source.glob("*.md")) and not (source / "_build").exists()
+            assert list(source.glob("*.md"))
+            assert not (source / "_build").exists()
 
     asyncio.run(scenario())

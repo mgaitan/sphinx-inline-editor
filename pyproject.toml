@@ -1,9 +1,29 @@
 [project]
 name = "sphinx-inline-editor"
-version = "0.1.0"
 description = "Edit MyST pages and sections in a local Sphinx preview."
+authors = [{name = "Martín Gaitán", email = "gaitan@gmail.com"}]
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.11"
+keywords = []
+version = "0.1.0"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Documentation",
+    "Topic :: Software Development",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
 dependencies = [
     "docutils>=0.20,<1",
     "markdown-it-py>=3,<5",
@@ -13,18 +33,120 @@ dependencies = [
     "uvicorn>=0.34,<1",
 ]
 
+[build-system]
+requires = ["uv_build>=0.11.29,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "sphinx_inline_editor"
+
+[tool.uv]
+exclude-newer = "1 week"
+exclude-newer-package = { ruff = "0 days", ty = "0 days" }
+
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.12" }
+
+[tool.ty.src]
+exclude = [".worktrees/", ".external-worktrees/"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+    "E",      # https://docs.astral.sh/ruff/rules/#pycodestyle-e-w
+    "W",      # https://docs.astral.sh/ruff/rules/#pycodestyle-e-w
+    "F",      # https://docs.astral.sh/ruff/rules/#pyflakes-f
+    "I",      # https://docs.astral.sh/ruff/rules/#isort-i
+    "C90",    # https://docs.astral.sh/ruff/rules/#mccabe-c90
+    "A",      # https://docs.astral.sh/ruff/rules/#flake8-builtins-a
+    "ANN",    # https://docs.astral.sh/ruff/rules/#flake8-annotations-ann
+    "UP",     # https://docs.astral.sh/ruff/rules/#pyupgrade-up
+    "RUF",    # https://docs.astral.sh/ruff/rules/#ruff-specific-rules-ruf
+    "T10",    # https://docs.astral.sh/ruff/rules/#flake8-debugger-t10
+    "ISC",    # https://docs.astral.sh/ruff/rules/#flake8-implicit-str-concat-isc
+    "SIM",    # https://docs.astral.sh/ruff/rules/#flake8-simplify-sim
+    "ASYNC",  # https://docs.astral.sh/ruff/rules/#flake8-async-async
+    "ERA",    # https://docs.astral.sh/ruff/rules/#eradicate-era
+    "TRY",    # https://docs.astral.sh/ruff/rules/#tryceratops-try
+    "YTT",    # https://docs.astral.sh/ruff/rules/#flake8-2020-ytt
+    "BLE",    # https://docs.astral.sh/ruff/rules/#flake8-blind-except-ble
+    "B",      # https://docs.astral.sh/ruff/rules/#flake8-bugbear-b
+    "EXE",    # https://docs.astral.sh/ruff/rules/#flake8-executable-exe
+    "FA",     # https://docs.astral.sh/ruff/rules/#flake8-future-annotations-fa
+    "C4",     # https://docs.astral.sh/ruff/rules/#flake8-comprehensions-c4
+    "DTZ",    # https://docs.astral.sh/ruff/rules/#flake8-datetimez-dtz
+    "FBT",    # https://docs.astral.sh/ruff/rules/#flake8-boolean-trap-fbt
+    "INT",    # https://docs.astral.sh/ruff/rules/#flake8-gettext-int
+    "LOG",    # https://docs.astral.sh/ruff/rules/#flake8-logging-log
+    "S",      # https://docs.astral.sh/ruff/rules/#flake8-bandit-s
+    "SLF",    # https://docs.astral.sh/ruff/rules/#flake8-self-slf
+    "G",      # https://docs.astral.sh/ruff/rules/#flake8-logging-format-g
+    "FLY",    # https://docs.astral.sh/ruff/rules/#flynt-fly
+    "N",      # https://docs.astral.sh/ruff/rules/#pep8-naming-n
+    "PIE",    # https://docs.astral.sh/ruff/rules/#flake8-pie-pie
+    "PYI",    # https://docs.astral.sh/ruff/rules/#flake8-pyi-pyi
+    "PT",     # https://docs.astral.sh/ruff/rules/#flake8-pytest-style-pt
+    "TC",     # https://docs.astral.sh/ruff/rules/#flake8-type-checking-tc
+    "PTH",    # https://docs.astral.sh/ruff/rules/#flake8-use-pathlib-pth
+    "PERF",   # https://docs.astral.sh/ruff/rules/#perflint-perf
+    "D",      # https://docs.astral.sh/ruff/rules/#pydocstyle-d
+    "PGH",    # https://docs.astral.sh/ruff/rules/#pygrep-hooks-pgh
+    "PL",     # https://docs.astral.sh/ruff/rules/#pylint-pl
+    "FURB",   # https://docs.astral.sh/ruff/rules/#refurb-furb
+    "RET",    # https://docs.astral.sh/ruff/rules/#flake8-return-ret
+    "TID252", # https://docs.astral.sh/ruff/rules/relative-imports/
+]
+ignore = ["D203", "D213"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["ANN", "D", "PLR2004", "S101"]
+"docs/conf.py" = ["A", "D100"]
+# EditError carries the browser-facing message for each editing failure.
+"src/sphinx_inline_editor/{app,sources}.py" = ["TRY003"]
+
+[tool.pytest.ini_options]
+addopts = [
+    "--cov=sphinx_inline_editor",
+    "--cov-report=term-missing",
+    "--strict-markers",          # Fail if markers are not registered in pytest configuration
+    "--strict-config",           # Fail if there are errors in pytest configuration
+    "-ra",                       # Show extra test summary info for all except passed tests
+]
+
+[project.urls]
+Homepage = "https://mgaitan.github.io/sphinx-inline-editor"
+Documentation = "https://mgaitan.github.io/sphinx-inline-editor"
+Changelog = "https://github.com/mgaitan/sphinx-inline-editor/releases"
+Repository = "https://github.com/mgaitan/sphinx-inline-editor"
+Issues = "https://github.com/mgaitan/sphinx-inline-editor/issues"
+Funding = "https://github.com/sponsors/mgaitan"
+
 [project.scripts]
 sphinx-inline-editor = "sphinx_inline_editor.app:main"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/sphinx_inline_editor"]
-
 [dependency-groups]
-dev = ["httpx", "pytest>=8,<10", "ruff", "sphinx-book-theme>=1.1,<2"]
-
-[tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I"]
+test = [
+    "httpx",
+    "pytest>=8,<10",
+    "sphinx-book-theme>=1.1,<2",
+    "pytest-cov>=7.1.0",
+]
+lint = ["ruff>=0.17.1"]
+qa = [
+    { include-group = "lint" },
+    "ty>=0.0.90",
+]
+docs = [
+    "myst-parser>=5.1.0",
+    "sphinx>=9.1.0",
+    "sphinx-book-theme>=1.2.0",
+    "sphinx-llms-txt>=0.7.1",
+    "sphinxcontrib-mermaid>=2.1.0",
+    "richterm[sphinx]>=0.2.0",
+]
+dev = [
+    { include-group = "test" },
+    { include-group = "qa" },
+]

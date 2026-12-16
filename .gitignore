@@ -1,6 +1,28 @@
-.venv/
-__pycache__/
-.pytest_cache/
-.ruff_cache/
-dist/
+# editors
+.idea/
+.vscode/
+
+# python
+*.egg-info/
 *.py[cod]
+.venv/
+.venvs/
+/build/
+/dist/
+
+# tools
+.coverage*
+/.pdm-build/
+/htmlcov/
+/site/
+docs/_build/
+
+# cache
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+# local worktrees
+.worktrees/
+.external-worktrees/

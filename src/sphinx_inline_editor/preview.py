@@ -11,6 +11,7 @@ from .sources import ranges, read_source, revision
 
 
 def build(source: Path, directory: Path, origin: str) -> int:
+    """Generate HTML controls and record the editable Sphinx documents."""
     app = Sphinx(
         srcdir=source,
         confdir=source,
@@ -20,29 +21,22 @@ def build(source: Path, directory: Path, origin: str) -> int:
         warningiserror=True,
     )
 
-    def add_editor(app, pagename, _template, _context, doctree):
+    def add_editor(
+        app: Sphinx, pagename: str, _template: str, _context: dict[str, object], doctree: nodes.document | None
+    ) -> None:
         doc = ""
         checksum = ""
         sections = {}
         if doctree is not None:
             path = Path(app.env.doc2path(pagename))
-            if (
-                path.suffix == ".md"
-                and path == path.resolve()
-                and path.is_relative_to(source)
-            ):
+            if path.suffix == ".md" and path == path.resolve() and path.is_relative_to(source):
                 doc = pagename
                 text = read_source(path)
                 checksum = revision(text)
                 _, headings = ranges(text)
                 for section in doctree.findall(nodes.section):
                     line = (section.line or 0) - 1
-                    if (
-                        section.source == str(path)
-                        and section["ids"]
-                        and line in headings
-                        and headings[line][1] > 1
-                    ):
+                    if section.source == str(path) and section["ids"] and line in headings and headings[line][1] > 1:
                         sections[section["ids"][0]] = line
         app.add_js_file(
             origin + "/__editor/editor.js",
@@ -60,11 +54,7 @@ def build(source: Path, directory: Path, origin: str) -> int:
     pages = {}
     for name in sorted(app.env.found_docs):
         path = Path(app.env.doc2path(name))
-        if (
-            path.suffix == ".md"
-            and path == path.resolve()
-            and path.is_relative_to(source)
-        ):
+        if path.suffix == ".md" and path == path.resolve() and path.is_relative_to(source):
             pages[name] = {
                 "path": path.relative_to(source).as_posix(),
                 "url": "/" + app.builder.get_target_uri(name),

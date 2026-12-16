@@ -12,26 +12,30 @@ from markdown_it.renderer import RendererHTML
 from myst_parser.config.main import MdParserConfig
 from myst_parser.parsers.mdit import create_md_parser
 
-PARSER = create_md_parser(
-    MdParserConfig(enable_extensions={"colon_fence"}), RendererHTML
-)
+PARSER = create_md_parser(MdParserConfig(enable_extensions={"colon_fence"}), RendererHTML)
 
 
 class EditError(ValueError):
-    def __init__(self, message: str, status: int = 400):
+    """Report a source-editing failure to the browser."""
+
+    def __init__(self, message: str, status: int = 400) -> None:
+        """Store the error message and response status."""
         super().__init__(message)
         self.status = status
 
 
 def revision(text: str) -> str:
+    """Identify the source snapshot opened by the editor."""
     return sha256(text.encode("utf-8")).hexdigest()
 
 
 def read_source(path: Path) -> str:
+    """Read the source with its original line endings."""
     return path.read_bytes().decode("utf-8")
 
 
 def write_source(path: Path, text: str) -> None:
+    """Replace the source atomically and preserve its permissions."""
     with NamedTemporaryFile(dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
         try:
@@ -44,12 +48,9 @@ def write_source(path: Path, text: str) -> None:
 
 
 def ranges(text: str) -> tuple[int, dict[int, tuple[int, int]]]:
+    """Find the frontmatter and the source lines of each section."""
     tokens = PARSER.parse(text)
-    boundary = (
-        tokens[0].map[1]
-        if tokens and tokens[0].type == "front_matter" and tokens[0].map
-        else 0
-    )
+    boundary = tokens[0].map[1] if tokens and tokens[0].type == "front_matter" and tokens[0].map else 0
     sections = {}
     end = len(text.splitlines())
     for index, token in enumerate(tokens):
@@ -70,17 +71,17 @@ def ranges(text: str) -> tuple[int, dict[int, tuple[int, int]]]:
 
 
 def editable_range(text: str, line: int | None) -> tuple[int, int]:
+    """Resolve the Markdown body or the selected section."""
     boundary, sections = ranges(text)
     if line is None:
         return boundary, len(text.splitlines())
     if line not in sections or sections[line][1] == 1:
-        raise EditError(
-            "The section has changed. Reload the page before editing it.", 409
-        )
+        raise EditError("The section has changed. Reload the page before editing it.", 409)
     return line, sections[line][0]
 
 
 def replace_content(text: str, line: int | None, replacement: str) -> str:
+    """Splice the draft into its source while preserving adjacent sections."""
     start, end = editable_range(text, line)
     lines = text.splitlines(keepends=True)
     replacement = replacement.replace("\r\n", "\n").replace("\r", "\n")
@@ -92,13 +93,9 @@ def replace_content(text: str, line: int | None, replacement: str) -> str:
     if line is not None:
         depth = ranges(text)[1][line][1]
         if sections.get(0, (0, 0))[1] != depth or any(
-            other_depth <= depth
-            for offset, (_, other_depth) in sections.items()
-            if offset
+            other_depth <= depth for offset, (_, other_depth) in sections.items() if offset
         ):
-            raise EditError(
-                "Start the replacement with one heading at the original level."
-            )
+            raise EditError("Start the replacement with one heading at the original level.")
     if "".join(lines[end:]) and not replacement.endswith("\n\n"):
         replacement = replacement.rstrip("\n") + "\n\n"
     elif replacement and not replacement.endswith("\n"):
@@ -109,6 +106,7 @@ def replace_content(text: str, line: int | None, replacement: str) -> str:
 
 
 def add_toctree_entry(text: str, parent_doc: str, slug: str) -> str:
+    """Link a new page from the parent document's table of contents."""
     newline = "\r\n" if "\r\n" in text else "\n"
     lines = text.splitlines(keepends=True)
     first_tree_end = None
@@ -124,15 +122,9 @@ def add_toctree_entry(text: str, parent_doc: str, slug: str) -> str:
         if ":glob:" in content:
             for pattern in content:
                 target = (
-                    slug
-                    if not pattern.startswith("/")
-                    else "/" + posixpath.join(posixpath.dirname(parent_doc), slug)
+                    slug if not pattern.startswith("/") else "/" + posixpath.join(posixpath.dirname(parent_doc), slug)
                 )
-                if (
-                    pattern
-                    and not pattern.startswith(":")
-                    and fnmatchcase(target, pattern)
-                ):
+                if pattern and not pattern.startswith(":") and fnmatchcase(target, pattern):
                     return text
             continue
         if first_tree_end is None:
@@ -143,13 +135,11 @@ def add_toctree_entry(text: str, parent_doc: str, slug: str) -> str:
         lines.insert(first_tree_end, slug + newline)
         return "".join(lines)
     fence = chr(96) * 3
-    return (
-        text.rstrip()
-        + f"{newline}{newline}{fence}{{toctree}}{newline}{slug}{newline}{fence}{newline}"
-    )
+    return text.rstrip() + f"{newline}{newline}{fence}{{toctree}}{newline}{slug}{newline}{fence}{newline}"
 
 
 def new_page(parent: Path, parent_doc: str, title: str, body: str) -> Path:
+    """Save a new page and its parent navigation entry."""
     title = title.strip()
     if not title or "\n" in title or "\r" in title or not body.strip():
         raise EditError("Enter a one-line title and the page content.")
@@ -157,10 +147,7 @@ def new_page(parent: Path, parent_doc: str, title: str, body: str) -> Path:
         re.sub(
             r"[^a-z0-9]+",
             "-",
-            unicodedata.normalize("NFKD", title)
-            .encode("ascii", "ignore")
-            .decode()
-            .lower(),
+            unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower(),
         )
         .strip("-")[:100]
         .rstrip("-")
@@ -172,9 +159,7 @@ def new_page(parent: Path, parent_doc: str, title: str, body: str) -> Path:
         raise EditError("A page with this filename already exists.", 409)
     frontmatter, headings = ranges(body)
     if frontmatter or any(depth == 1 for _, depth in headings.values()):
-        raise EditError(
-            "The form adds the title. Use second-level headings for the body."
-        )
+        raise EditError("The form adds the title. Use second-level headings for the body.")
     escaped = re.sub(r"([\\\[\]\x60*_<>~#&])", r"\\\1", title)
     original = read_source(parent)
     index = add_toctree_entry(original, parent_doc, slug)

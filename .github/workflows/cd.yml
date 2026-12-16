@@ -1,0 +1,129 @@
+name: Publish
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "pyproject.toml"
+      - ".github/workflows/cd.yml"
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "README.md"
+      - "CONTRIBUTING.md"
+      - "pyproject.toml"
+      - ".github/workflows/cd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  UV_MALWARE_CHECK: "1"
+
+jobs:
+  pypi-publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Validate release version
+        id: release
+        env:
+          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          version="$(uv version --short)"
+          test "$RELEASE_BRANCH" = "release/$version"
+          tag_ref="$(git ls-remote origin "refs/tags/$version")"
+          if [ -n "$tag_ref" ]; then
+            echo "Tag $version already exists; choose a new version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - run: uv build
+
+      - name: Smoke test built wheel in isolation
+        run: |
+          wheel=$(find dist -name '*.whl' -print -quit)
+          test -n "$wheel"
+          uv run --isolated --no-project --with "$wheel" python -c "import sphinx_inline_editor"
+
+      - name: Generate PEP 740 publish attestations
+        uses: astral-sh/attest-action@feb3cb0c981e24ce823147a4d0027be06c8276d5 # v0.0.8
+
+      - run: uv publish
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_NOTES: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$RELEASE_NOTES" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$RELEASE_VERSION" --target "$(git rev-parse HEAD)" --notes-file "$RUNNER_TEMP/release-notes.md"
+
+  docs-publish:
+    name: Publish documentation to GitHub Pages
+    runs-on: ubuntu-latest
+    if: github.event.action != 'closed' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'github-pages-preview' || 'github-pages' }}
+      url: ${{ steps.preview_url.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Detect documentation preview target
+        id: preview
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "docs_subdir=_preview/pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/configure-pages@v6.0.0
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: make docs
+      - name: Stage documentation artifact
+        run: |
+          out_dir="site"
+          subdir="${{ steps.preview.outputs.docs_subdir }}"
+          rm -rf "$out_dir"
+          if [ -n "$subdir" ]; then
+            mkdir -p "$out_dir/$subdir"
+            cp -a docs/_build/html/. "$out_dir/$subdir/"
+          else
+            mkdir -p "$out_dir"
+            cp -a docs/_build/html/. "$out_dir/"
+          fi
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
+      - name: Compute documentation URL
+        id: preview_url
+        run: |
+          url="${{ steps.deployment.outputs.page_url }}"
+          subdir="${{ steps.preview.outputs.docs_subdir }}"
+          if [ -n "$subdir" ]; then
+            url="${url%/}/${subdir}"
+          fi
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+      - name: Summarize documentation URL
+        run: |
+          echo "Documentation published at: ${{ steps.preview_url.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

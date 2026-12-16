@@ -10,7 +10,7 @@ Install the editor in the same Python environment as the project's Sphinx
 extensions and theme.
 
 ```bash
-pip install /path/to/sphinx-inline-editor
+uv pip install git+https://github.com/mgaitan/sphinx-inline-editor
 sphinx-inline-editor docs
 ```
 
