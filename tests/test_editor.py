@@ -1,4 +1,5 @@
 import asyncio
+from base64 import b64decode
 
 import httpx
 import pytest
@@ -34,6 +35,37 @@ Original wording.
 
 Outside the selection.
 """
+TOOLBAR_MARKUP = """**Edited wording.**
+
+- First item
+- Second item
+
+1. First step
+2. Second step
+
+| Name | Value |
+| --- | --- |
+| Item | Setting |
+
+````{warning}
+Read this first.
+
+```text
+Nested code.
+```
+````
+
+~~~{image} image\\ example.svg
+:alt: Setup [example]
+~~~
+
+~~~{image} images/screenshot.png
+:alt: Uploaded screenshot
+~~~
+
+<iframe src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE" title="Setup &quot;video&quot;"></iframe>
+"""
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pFUAAAAASUVORK5CYII="
 
 
 def test_section_replacement_preserves_metadata_and_the_next_label():
@@ -55,6 +87,32 @@ def test_new_entry_joins_an_existing_toctree_or_uses_its_glob():
     assert add_toctree_entry(wildcard, "guide", "new") == wildcard
 
 
+async def assert_upload_validation(client, api, save, source):
+    for image in ({"../screenshot.png": PNG}, {"screenshot.png": "SGVsbG8="}):
+        invalid = {**save, "images": image}
+        assert (await client.post(api, json=invalid, headers={"Origin": ORIGIN})).status_code == 400
+    assert not (source / "images").exists()
+
+
+def assert_toolbar_rendered(rendered, source):
+    for markup in (
+        "<strong>Edited wording.</strong>",
+        "<ul",
+        "First item",
+        "<ol",
+        "Second step",
+        "<table",
+        "Setting",
+        'class="admonition warning"',
+        'alt="Setup [example]"',
+        'alt="Uploaded screenshot"',
+        'src="https://www.youtube-nocookie.com/embed/M7lc1UVf-VE"',
+    ):
+        assert markup in rendered
+    assert (source / "images" / "screenshot.png").read_bytes() == b64decode(PNG)
+    assert not (source / "images" / "removed.png").exists()
+
+
 @pytest.mark.parametrize("theme", ["alabaster", "sphinx_book_theme"])
 def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path, theme):
     source = tmp_path / "docs"
@@ -70,6 +128,7 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path
     (source / "manual.md").write_text("# Manual\n\n:::{toctree}\n\nguide\nlegacy\n:::\n", encoding="utf-8")
     (source / "guide.md").write_text(GUIDE, encoding="utf-8")
     (source / "legacy.rst").write_text("Legacy\n======\n", encoding="utf-8")
+    (source / "image example.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
     output = tmp_path / "editor"
     output.mkdir()
     site = Site(source, output, ORIGIN)
@@ -91,6 +150,8 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path
             assert 'data-doc="guide"' in html.text
             assert 'data-language="es"' in html.text
             assert "/__editor/editor.js" in html.text
+            assert "export function addToolbar" in (await client.get("/__editor/toolbar.js")).text
+            assert ".sphinx-inline-toolbar" in (await client.get("/__editor/toolbar.css")).text
             legacy = await client.get(api, params={"doc": "legacy"})
             assert legacy.status_code == 404
             source_info = (await client.get(api, params={"doc": "guide"})).json()
@@ -99,12 +160,14 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path
                 "action": "save",
                 "doc": "guide",
                 "revision": source_info["revision"],
-                "content": source_info["content"].replace("Original wording.", "Edited wording."),
+                "content": source_info["content"].replace("Original wording.", TOOLBAR_MARKUP),
+                "images": {"screenshot.png": PNG, "removed.png": PNG},
             }
             assert (await client.post(api, json=save, headers={"Origin": "https://example.org"})).status_code == 403
+            await assert_upload_validation(client, api, save, source)
             saved = (await client.post(api, json=save, headers={"Origin": ORIGIN})).json()
             assert saved["preview_error"] == "", saved
-            assert "Edited wording." in (await client.get("/guide.html")).text
+            assert_toolbar_rendered((await client.get("/guide.html")).text, source)
             assert (await client.post(api, json=save, headers={"Origin": ORIGIN})).status_code == 409
             parent = (await client.get(api, params={"doc": "manual"})).json()
             created = (

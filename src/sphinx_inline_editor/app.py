@@ -7,6 +7,7 @@ import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock, Thread
@@ -21,6 +22,8 @@ from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from . import STATIC_DIRECTORY
+from .images import MAX_BODY_BYTES, MAX_SOURCE_BYTES, uploaded_images
 from .sources import (
     EditError,
     editable_range,
@@ -30,8 +33,6 @@ from .sources import (
     revision,
     write_source,
 )
-
-MAX_REQUEST_BYTES = 2_000_000
 
 
 class Site:
@@ -92,7 +93,7 @@ class Site:
             "revision": checksum,
         }
 
-    def write(self, form: Mapping[str, str]) -> dict[str, str | None]:
+    def write(self, form: Mapping[str, str], *, images: dict[str, str] | None = None) -> dict[str, str | None]:
         """Persist a current revision and rebuild the preview."""
         doc = form.get("doc", "")
         path, page = self.source_page(doc)
@@ -102,7 +103,8 @@ class Site:
         action = form.get("action")
         content = form.get("content", "")
         if action == "create":
-            created = new_page(path, doc, form.get("title", ""), content)
+            with uploaded_images(path.parent, content, images or {}):
+                created = new_page(path, doc, form.get("title", ""), content)
             error = self.build()
             name = created.relative_to(self.source).with_suffix("").as_posix()
             output = self.manifest()["pages"].get(name, {}).get("url")
@@ -113,8 +115,9 @@ class Site:
         if line is not None and (not line.isascii() or not line.isdecimal()):
             raise EditError("Invalid section.")
         updated = replace_content(text, int(line) if line is not None else None, content)
-        if updated != text:
-            write_source(path, updated)
+        with uploaded_images(path.parent, content, images or {}):
+            if updated != text:
+                write_source(path, updated)
         return {
             "page": page,
             "revision": revision(updated),
@@ -151,22 +154,30 @@ def create_app(site: Site) -> Starlette:
             return JSONResponse({"error": "Open the editor on this computer to save."}, status_code=403)
         body = bytearray()
         async for chunk in request.stream():
-            if len(body) + len(chunk) > MAX_REQUEST_BYTES:
-                return JSONResponse({"error": "The document is too large."}, status_code=413)
+            if len(body) + len(chunk) > MAX_BODY_BYTES:
+                return JSONResponse({"error": "The document and images are too large."}, status_code=413)
             body.extend(chunk)
         try:
             data = json.loads(body)
         except ValueError:
             data = None
-        if not isinstance(data, dict) or not all(isinstance(value, str) for value in data.values()):
+        images = data.pop("images", {}) if isinstance(data, dict) else None
+        if (
+            not isinstance(data, dict)
+            or not all(isinstance(value, str) for value in data.values())
+            or not isinstance(images, dict)
+            or not all(isinstance(value, str) for value in images.values())
+        ):
             return JSONResponse({"error": "Invalid editing form."}, status_code=400)
-        return await run_in_threadpool(site.run, site.write, data)
+        if len(json.dumps(data, ensure_ascii=False).encode(errors="surrogatepass")) > MAX_SOURCE_BYTES:
+            return JSONResponse({"error": "The document is too large."}, status_code=413)
+        return await run_in_threadpool(site.run, partial(site.write, images=images), data)
 
     return Starlette(
         routes=[
             Route("/", home),
             Route("/__editor/api", api, methods=["GET", "POST"]),
-            Mount("/__editor", StaticFiles(directory=Path(__file__).with_name("static"))),
+            Mount("/__editor", StaticFiles(directory=STATIC_DIRECTORY)),
             Mount("/", StaticFiles(directory=site.directory / "html", html=True)),
         ],
         middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])],
