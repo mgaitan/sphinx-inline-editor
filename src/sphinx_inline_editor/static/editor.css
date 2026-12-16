@@ -32,7 +32,7 @@
   margin-bottom: .65rem;
 }
 
-.sphinx-inline-form input:not([hidden]) {
+.sphinx-inline-form input:not([hidden], [type="checkbox"]) {
   box-sizing: border-box;
   display: block;
   width: 100%;

@@ -7,7 +7,7 @@ from pathlib import Path
 from docutils import nodes
 from sphinx.application import Sphinx
 
-from .sources import ranges, read_source, revision
+from .sphinx import inject_editor
 
 
 def build(source: Path, directory: Path, origin: str) -> int:
@@ -24,30 +24,7 @@ def build(source: Path, directory: Path, origin: str) -> int:
     def add_editor(
         app: Sphinx, pagename: str, _template: str, _context: dict[str, object], doctree: nodes.document | None
     ) -> None:
-        doc = ""
-        checksum = ""
-        sections = {}
-        if doctree is not None:
-            path = Path(app.env.doc2path(pagename))
-            if path.suffix == ".md" and path == path.resolve() and path.is_relative_to(source):
-                doc = pagename
-                text = read_source(path)
-                checksum = revision(text)
-                _, headings = ranges(text)
-                for section in doctree.findall(nodes.section):
-                    line = (section.line or 0) - 1
-                    if section.source == str(path) and section["ids"] and line in headings and headings[line][1] > 1:
-                        sections[section["ids"][0]] = line
-        app.add_js_file(
-            origin + "/__editor/editor.js",
-            loading_method="defer",
-            **{
-                "data-doc": doc,
-                "data-revision": checksum,
-                "data-language": app.config.language or "en",
-                "data-sections": json.dumps(sections),
-            },
-        )
+        inject_editor(app, pagename, doctree, origin + "/__editor/editor.js")
 
     app.connect("html-page-context", add_editor)
     app.build()

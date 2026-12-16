@@ -143,15 +143,21 @@ gh workflow run cd.yml --ref main
 
 `gh` authentication can use {term}`GH_TOKEN`.
 
-## Embed the toolbar in a local editor
+## Embed the editor in a local application
 
 Serve `sphinx_inline_editor.STATIC_DIRECTORY` from the same origin as your
-editor. Import `addToolbar` from `toolbar.js` and pass it a Markdown textarea
-inside its label. The module supplies its stylesheet and returns an async
-function that collects image uploads referenced by the draft being saved.
-Pass `language`, `newPage`, or `section` to adapt the controls to the form.
-Use `allowUploads: false` for drafts that can reference existing images only.
+editor. In a Sphinx HTML page context hook, call
+`sphinx_inline_editor.sphinx.inject_editor` with the URL of your entry
+script. Pass that script's dataset to `mountEditor` from `editor-ui.js`.
+The installed editor creates the edit controls and runs the MyST form.
+Supply `loadPage` and `savePage` to read and write through the host, and
+`editFields` or `createPage` to add host-specific fields or creation rules.
+For a custom draft form, the returned editor provides `openForm` and
+`formatMyST`. Pass `allowUploads: false` to `formatMyST` if that draft
+can reference existing images only.
 
-On the server, wrap your source write with `uploaded_images` from
+On the server, use `sphinx_inline_editor.http.editor_route` with your read
+and write handlers to enforce the preview origin and parse editor requests.
+Wrap your source write with `uploaded_images` from
 `sphinx_inline_editor.images` so the files are written beside the document and
 rolled back if saving its Markdown fails.
