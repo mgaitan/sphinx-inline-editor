@@ -89,6 +89,7 @@ export function mountReview(editor, {mcp = true} = {}) {
     rail.hidden = true;
     active = undefined;
     updateReattach = undefined;
+    position();
     (opener?.isConnected && !opener.hidden ? opener : jump).focus({preventScroll: true});
   });
   const body = document.createElement("div");
@@ -145,20 +146,30 @@ export function mountReview(editor, {mcp = true} = {}) {
     position();
   }
 
-  function place(node, rect, x) {
+  function place(node, rect, x, panel) {
     node.hidden = !rect || rect.bottom < 0 || rect.top > window.innerHeight;
     if (node.hidden) return;
-    node.style.left = Math.max(6, Math.min(x, window.innerWidth - node.offsetWidth - 6)) + "px";
-    node.style.top = Math.max(6, Math.min(rect.top, window.innerHeight - node.offsetHeight - 6)) + "px";
+    const width = node.offsetWidth;
+    const height = node.offsetHeight;
+    let left = Math.max(6, Math.min(x, window.innerWidth - width - 6));
+    let top = Math.max(6, Math.min(rect.top, window.innerHeight - height - 6));
+    if (panel && left < panel.right && left + width > panel.left && top < panel.bottom && top + height > panel.top) {
+      const beside = panel.left - width - 8;
+      if (beside >= 6) left = beside;
+      else top = Math.max(6, panel.top - height - 8);
+    }
+    node.style.left = left + "px";
+    node.style.top = top + "px";
   }
 
   function position() {
     const rect = state?.editable && selection?.range.getBoundingClientRect();
-    place(create, rect, rect?.right + 8);
+    const panel = rail.hidden ? undefined : rail.getBoundingClientRect();
+    place(create, rect, rect?.right + 8, panel);
     updateReattach?.(state?.editable ? selection?.anchor : undefined);
     const right = article.getBoundingClientRect().right + 8;
     for (const {node, passage} of markers) {
-      place(node, passage.block.isConnected && (passage.range || passage.block).getBoundingClientRect(), right);
+      place(node, passage.block.isConnected && (passage.range || passage.block).getBoundingClientRect(), right, panel);
     }
   }
 
@@ -226,6 +237,7 @@ export function mountReview(editor, {mcp = true} = {}) {
       opener = from;
       rail.hidden = false;
       close.focus({preventScroll: true});
+      position();
     }
   }
 
