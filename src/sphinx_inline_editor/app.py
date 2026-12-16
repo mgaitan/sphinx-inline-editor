@@ -6,24 +6,23 @@ import socket
 import subprocess
 import sys
 import webbrowser
-from collections.abc import Callable, Mapping
-from functools import partial
+from collections.abc import Mapping
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock, Thread
 
 import uvicorn
 from starlette.applications import Starlette
-from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, RedirectResponse
+from starlette.responses import RedirectResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from . import STATIC_DIRECTORY
-from .images import MAX_BODY_BYTES, MAX_SOURCE_BYTES, uploaded_images
+from .http import editor_route
+from .images import uploaded_images
 from .sources import (
     EditError,
     editable_range,
@@ -124,19 +123,6 @@ class Site:
             "preview_error": self.build(),
         }
 
-    def run(
-        self, operation: Callable[[Mapping[str, str]], dict[str, str | None]], data: Mapping[str, str]
-    ) -> JSONResponse:
-        """Serialize access to the source tree and report editing errors."""
-        try:
-            with self.lock:
-                result = operation(data)
-        except EditError as error:
-            return JSONResponse({"error": str(error)}, status_code=error.status)
-        except (OSError, ValueError) as error:
-            return JSONResponse({"error": str(error)}, status_code=422)
-        return JSONResponse(result, headers={"Cache-Control": "no-store"})
-
 
 def create_app(site: Site) -> Starlette:
     """Serve the local preview, editing controls and source API."""
@@ -144,39 +130,10 @@ def create_app(site: Site) -> Starlette:
     async def home(_request: Request) -> RedirectResponse:
         return RedirectResponse(site.manifest()["home"])
 
-    async def api(request: Request) -> JSONResponse:
-        if request.method == "GET":
-            return await run_in_threadpool(site.run, site.read, request.query_params)
-        if (
-            request.headers.get("origin") != site.origin
-            or request.headers.get("content-type", "").partition(";")[0] != "application/json"
-        ):
-            return JSONResponse({"error": "Open the editor on this computer to save."}, status_code=403)
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > MAX_BODY_BYTES:
-                return JSONResponse({"error": "The document and images are too large."}, status_code=413)
-            body.extend(chunk)
-        try:
-            data = json.loads(body)
-        except ValueError:
-            data = None
-        images = data.pop("images", {}) if isinstance(data, dict) else None
-        if (
-            not isinstance(data, dict)
-            or not all(isinstance(value, str) for value in data.values())
-            or not isinstance(images, dict)
-            or not all(isinstance(value, str) for value in images.values())
-        ):
-            return JSONResponse({"error": "Invalid editing form."}, status_code=400)
-        if len(json.dumps(data, ensure_ascii=False).encode(errors="surrogatepass")) > MAX_SOURCE_BYTES:
-            return JSONResponse({"error": "The document is too large."}, status_code=413)
-        return await run_in_threadpool(site.run, partial(site.write, images=images), data)
-
     return Starlette(
         routes=[
             Route("/", home),
-            Route("/__editor/api", api, methods=["GET", "POST"]),
+            editor_route(site.origin, site.read, site.write, site.lock),
             Mount("/__editor", StaticFiles(directory=STATIC_DIRECTORY)),
             Mount("/", StaticFiles(directory=site.directory / "html", html=True)),
         ],

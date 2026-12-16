@@ -150,6 +150,7 @@ def test_real_sphinx_project_can_edit_and_create_without_config_changes(tmp_path
             assert 'data-doc="guide"' in html.text
             assert 'data-language="es"' in html.text
             assert "/__editor/editor.js" in html.text
+            assert "export function mountEditor" in (await client.get("/__editor/editor-ui.js")).text
             assert "export function addToolbar" in (await client.get("/__editor/toolbar.js")).text
             assert ".sphinx-inline-toolbar" in (await client.get("/__editor/toolbar.css")).text
             legacy = await client.get(api, params={"doc": "legacy"})
