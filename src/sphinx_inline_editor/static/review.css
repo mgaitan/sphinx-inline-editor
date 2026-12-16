@@ -1,0 +1,168 @@
+.sie-review {
+  --review-bg: var(--pst-color-background, #fff);
+  --review-fg: var(--pst-color-text-base, #25242b);
+  --review-edge: var(--pst-color-border, #c9c6d0);
+  --review-accent: var(--pst-color-primary, #6252a8);
+  color: var(--review-fg);
+  font: .88rem/1.45 system-ui, sans-serif;
+}
+
+.sie-review [hidden], .sie-review[hidden], .sie-review [role=status]:empty { display: none; }
+
+.sie-review-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  pointer-events: none;
+}
+
+.sie-review button {
+  padding: .3rem .55rem;
+  border: 1px solid var(--review-edge);
+  border-radius: .4rem;
+  background: var(--review-bg);
+  color: inherit;
+  font: inherit;
+}
+
+.sie-review button:is(:hover, :focus-visible) {
+  border-color: var(--review-accent);
+  outline-color: var(--review-accent);
+}
+
+.sie-review button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.sie-review .sie-review-icon,
+.sphinx-inline-bar .sie-review-jump {
+  display: inline-grid;
+  grid-auto-flow: column;
+  place-items: center;
+  gap: .2rem;
+  width: max-content;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: .25rem;
+  border: 1px solid transparent;
+  border-radius: .3rem;
+  background: transparent;
+  color: var(--pst-color-text-muted, inherit);
+  text-decoration: none;
+}
+
+.sie-review-icon svg { width: 1rem; height: 1rem; }
+.sie-review-icon span { font-size: .7rem; }
+.sie-review-icon span:empty { display: none; }
+
+.sie-review .sie-review-icon:is(:hover, :focus-visible),
+.sphinx-inline-bar .sie-review-jump:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  color: var(--pst-color-text-base, currentColor);
+}
+
+.sie-review-overlay button {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.sie-review-overlay .sie-review-add {
+  z-index: 1;
+  border-color: var(--review-edge);
+  background: var(--review-bg);
+  box-shadow: 0 2px 6px #0002;
+}
+
+.sie-review-overlay .sie-review-add:hover {
+  background: var(--review-bg);
+  border-color: var(--review-accent);
+}
+
+::highlight(sie-editor-passage) {
+  background-color: #f5dc9a;
+  color: #292113;
+}
+
+.sie-review-rail {
+  position: fixed;
+  z-index: 1100;
+  inset: 4.5rem 1.2rem 1.2rem auto;
+  box-sizing: border-box;
+  width: min(24rem, calc(100vw - 2.4rem));
+  overflow: auto;
+  padding: .85rem 1rem 1rem;
+  border: 1px solid var(--review-edge);
+  border-radius: .7rem;
+  background: var(--review-bg);
+  box-shadow: 0 .35rem 1.75rem #0003;
+}
+
+.sie-review-rail header, .sie-review-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.sie-review-rail header {
+  justify-content: space-between;
+  margin-bottom: .65rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid var(--review-edge);
+}
+
+.sie-review-rail header h2 { margin: 0; font-size: 1.1rem; }
+
+.sie-review-rail blockquote {
+  margin: .55rem 0;
+  padding-inline-start: .65rem;
+  border-inline-start: .2rem solid var(--review-accent);
+  overflow-wrap: anywhere;
+}
+
+.sie-review-rail p { margin: .55rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sie-review-rail form, .sie-review-rail details { margin: .7rem 0; }
+
+.sie-review-rail form {
+  display: flex;
+  align-items: flex-end;
+  gap: .3rem;
+}
+
+.sie-review-rail textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  margin: 0;
+  padding: .45rem;
+  border: 1px solid var(--review-edge);
+  border-radius: .35rem;
+  background: var(--review-bg);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.sie-review-rail pre { max-height: 15rem; overflow: auto; }
+
+.sie-review-list-item {
+  display: block;
+  width: 100%;
+  margin-block: .35rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .sie-review .sie-review-icon,
+  .sphinx-inline-bar .sie-review-jump {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+
+@media (max-width: 650px) {
+  .sie-review-rail { inset: auto .5rem .5rem; width: auto; max-height: 65dvh; }
+}

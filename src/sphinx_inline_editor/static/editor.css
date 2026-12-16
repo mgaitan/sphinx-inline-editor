@@ -80,3 +80,34 @@
 .sphinx-inline-form [role=status]:empty {
   display: none;
 }
+
+.sphinx-inline-git {
+  width: min(36rem, 94vw);
+  padding: 1rem 1.3rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .55rem;
+  background: var(--pst-color-background, #fff);
+  color: var(--pst-color-text-base, #25242b);
+}
+
+.sphinx-inline-git::backdrop { background: #131a2666; }
+
+.sphinx-inline-git label {
+  display: block;
+  margin-block: .7rem;
+}
+
+.sphinx-inline-git :is(input, textarea) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-block-start: .2rem;
+  padding: .4rem .55rem;
+  border: 1px solid var(--pst-color-border, #b3bac4);
+  border-radius: .3rem;
+  background: transparent;
+  color: inherit;
+}
+
+.sphinx-inline-git [role=status] { white-space: pre-wrap; }
+.sphinx-inline-git [role=status]:empty { display: none; }

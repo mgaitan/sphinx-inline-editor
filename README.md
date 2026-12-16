@@ -25,14 +25,18 @@ another project beside it. The preview is available on the same computer.
 - The MyST toolbar adds headings, lists, tables, code, links, admonitions,
   images, and YouTube embeds directly in the draft. Images can come from
   a file, the clipboard, or a URL or path.
+- Select a passage to add a comment and view its discussion in a side panel.
+  Use `--mcp` to connect an agent manually, or `--acp-command 'fx acp'` to send
+  comments to a local ACP agent and configure its MCP connection automatically.
+- Use `--git` to collect edits in a separate worktree and open a draft
+  GitHub pull request with `gh`.
 - **Save** checks whether the file changed since the form opened and writes
   the source before recompiling. If Sphinx reports a problem, the form shows
   it and the saved text stays on disk.
 
 Existing frontmatter stays intact. English and Spanish controls follow the
-project's Sphinx language. This initial version focuses on manual editing.
-Git, editorial comments and Sphinx Lens can be added independently of the
-Sphinx rendering and Markdown editing code.
+project's Sphinx language. See the [documentation](https://mgaitan.github.io/sphinx-inline-editor/)
+for setup, Git batches, and connecting Sphinx Lens.
 
 ## Development
 

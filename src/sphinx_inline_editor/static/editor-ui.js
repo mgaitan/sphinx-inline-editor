@@ -147,7 +147,7 @@ export function mountEditor(config, options = {}) {
       panel.images = formatMyST(textarea, {section: line !== undefined});
       options.editFields?.(panel, source);
       panel.save = async (values) => {
-        const data = {action: "save", doc, revision: source.revision, ...values};
+        const data = {action: "save", doc, revision: source.revision, batch: source.batch, ...values};
         if (line !== undefined) data.line = line;
         const result = await (options.savePage || ((payload) => request(payload, "POST")))(data, source);
         source.revision = result.revision;
@@ -200,7 +200,7 @@ export function mountEditor(config, options = {}) {
       panel.field(t("Title", "Título"), "title", "input");
       panel.images = formatMyST(panel.field(sourceLabel, "content", "textarea"), {newPage: true});
       panel.save = async (values) => {
-        const result = await request({action: "create", doc: config.doc, revision: source.revision, ...values}, "POST");
+        const result = await request({action: "create", doc: config.doc, revision: source.revision, batch: source.batch, ...values}, "POST");
         panel.dirty = false;
         if (!saved(result, panel.feedback)) {
           panel.submit.hidden = true;
