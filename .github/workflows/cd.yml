@@ -110,7 +110,7 @@ jobs:
             mkdir -p "$out_dir"
             cp -a docs/_build/html/. "$out_dir/"
           fi
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: site
       - id: deployment
